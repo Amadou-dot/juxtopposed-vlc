@@ -24,6 +24,7 @@ FocusScope {
     }
     property Component videoBackdropContent
     property bool singleClickActivate: false
+    property bool videoPreviewsAvailable: false
     property var hierarchyModel: null
     property string selectedGroupKey: ""
     property var queueModel
@@ -35,7 +36,7 @@ FocusScope {
     property int sortKey: -1
     property bool sortDescending: false
     property bool random: false
-    property bool repeating: false
+    property var repeatState: ({})
     readonly property int actionIndex: selectedGroupKey.length ? -1 : selectedIndex >= 0 && selectedIndex < itemCount ? selectedIndex : currentIndex
     readonly property RedesignTheme theme: RedesignTheme { scaleFactor: root.scaleFactor; lightTheme: root.lightTheme; accentColor: root.accentColor }
     signal closeRequested()
@@ -164,7 +165,23 @@ FocusScope {
                 }
             }
             QueueToolButton { objectName: "queueSortButton"; Layout.rightMargin: theme.dp(4); iconName: "sort"; text: qsTr("Sort queue"); enabled: root.itemCount > 1 && root.sortChoices.length > 0; onClicked: sortMenu.toggleFrom(this) }
-            QueueToolButton { objectName: "queueRepeatButton"; Layout.rightMargin: theme.dp(4); iconName: "queue-repeat"; selectedIconName: "queue-repeat-active"; text: qsTr("Repeat"); selected: root.repeating; onClicked: root.repeatRequested() }
+            QueueToolButton {
+                objectName: "queueRepeatButton"
+                Layout.rightMargin: theme.dp(4)
+                iconName: "queue-repeat"; selectedIconName: "queue-repeat-active"
+                text: root.repeatState.description || qsTr("Repeat off")
+                selected: !!root.repeatState.checked
+                onClicked: root.repeatRequested()
+                Text {
+                    objectName: "queueRepeatBadge"
+                    anchors.right: parent.right; anchors.top: parent.top
+                    anchors.rightMargin: theme.dp(3); anchors.topMargin: theme.dp(2)
+                    text: root.repeatState.badge || ""
+                    visible: text.length > 0
+                    color: theme.menuAccent; font.pixelSize: theme.dp(9)
+                    Accessible.ignored: true
+                }
+            }
             QueueToolButton { objectName: "queueShuffleButton"; Layout.rightMargin: theme.dp(4); iconName: "queue-shuffle"; selectedIconName: "queue-shuffle-active"; text: qsTr("Shuffle"); selected: root.random; onClicked: root.shuffleRequested() }
             QueueToolButton { objectName: "queueRemoveButton"; iconName: "remove"; text: qsTr("Remove from queue"); enabled: root.actionIndex >= 0 && root.actionIndex < root.itemCount; onClicked: root.removeSelection() }
             QueueToolButton { objectName: "queueAddButton"; iconName: "add"; text: qsTr("Add files to queue"); onClicked: root.addRequested() }
@@ -189,7 +206,7 @@ FocusScope {
                 readonly property int depth: root.hierarchyModel ? Number(model.treeDepth) : 0
                 readonly property string groupKey: root.hierarchyModel ? String(model.treeKey) : ""
                 readonly property bool containsCurrent: root.hierarchyModel ? Boolean(model.containsCurrent) : false
-                width: list.width; height: theme.dp(44)
+                width: list.width; height: theme.dp(64)
                 spacing: theme.dp(14)
                 Item { visible: row.depth > 0; Layout.preferredWidth: theme.dp(Math.min(row.depth * 12, 96)) }
                 QueueButton {
@@ -208,8 +225,7 @@ FocusScope {
                     objectName: "queueMoveHandle_" + row.queueIndex
                     visible: row.queueIndex >= 0
                     Layout.preferredWidth: theme.dp(24)
-                    iconName: row.isCurrent ? "play" : "drag"
-                    foreground: row.isCurrent ? theme.accent : theme.foreground
+                    iconName: "drag"
                     text: qsTr("Move queue item")
                     onClicked: { root.selectedGroupKey = ""; root.selectedIndex = row.queueIndex; forceActiveFocus(Qt.MouseFocusReason) }
                     DragHandler {
@@ -235,6 +251,9 @@ FocusScope {
                 QueueMediaButton {
                     objectName: row.queueIndex >= 0 ? "queueItem_" + row.queueIndex : "queueGroup_" + row.index
                     Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumWidth: 0
+                    topPadding: theme.dp(8); bottomPadding: theme.dp(8)
                     text: row.title
                     tooltipTextFormat: Text.PlainText
                     selected: row.queueIndex >= 0 ? !root.selectedGroupKey.length && root.selectedIndex === row.queueIndex : root.selectedGroupKey === row.groupKey
@@ -242,8 +261,34 @@ FocusScope {
                     contentItem: RowLayout {
                         spacing: theme.dp(12)
                         RedesignIcon { visible: row.group; Layout.preferredWidth: theme.dp(18); Layout.preferredHeight: theme.dp(18); name: row.model.treePlaylist ? "playlist" : "folder"; color: row.containsCurrent ? theme.accent : theme.foreground }
-                        Text { Layout.fillWidth: true; text: row.title; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: theme.dp(14); color: row.isCurrent ? theme.accent : theme.foreground }
-                        Text { objectName: "queueDuration_" + row.queueIndex; text: root.durationText(row.model.duration); font.pixelSize: theme.dp(14); color: theme.playerLabel }
+                        RedesignQueueThumbnail {
+                            objectName: "queueThumbnail_" + row.queueIndex
+                            theme: root.theme
+                            visible: !row.group
+                            Layout.preferredWidth: theme.dp(80); Layout.preferredHeight: theme.dp(45)
+                            artwork: row.model.artwork || ""
+                            mediaUrl: row.model.url || ""
+                            playing: row.isCurrent
+                            videoPreviewsAvailable: root.videoPreviewsAvailable
+                            active: !row.group && root.visible && list.visible && row.visible
+                                && row.y + row.height > list.contentY && row.y < list.contentY + list.height
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; Layout.minimumWidth: 0
+                            spacing: theme.dp(4)
+                            Text {
+                                objectName: "queueTitle_" + row.queueIndex
+                                Layout.fillWidth: true; Layout.minimumWidth: 0
+                                text: row.title; textFormat: Text.PlainText; elide: Text.ElideRight
+                                font.pixelSize: theme.dp(14); color: row.isCurrent ? theme.accent : theme.foreground
+                            }
+                            Text {
+                                objectName: "queueDuration_" + row.queueIndex
+                                visible: !row.group
+                                text: root.durationText(row.model.duration)
+                                font.pixelSize: theme.dp(12); color: theme.playerLabel
+                            }
+                        }
                     }
                     singleClickActivate: root.singleClickActivate
                     onActivated: {

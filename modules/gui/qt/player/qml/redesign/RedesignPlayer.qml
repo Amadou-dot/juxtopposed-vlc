@@ -667,6 +667,7 @@ FocusScope {
                 scaleFactor: view.scaleFactor; lightTheme: view.lightTheme; accentColor: view.accentColor
                 onCloseRequested: view.queueOpen = false
                 queueContent: Component { RedesignQueue {
+                    videoPreviewsAvailable: typeof queueThumbnailImages !== "undefined" && queueThumbnailImages
                     singleClickActivate: !!MainCtx.redesignPlayerPreferences.singleClickActivate
                 videoBackdropContent: rootPlayer.menuBackdropContent
                 scaleFactor: view.scaleFactor; lightTheme: view.lightTheme; accentColor: view.accentColor
@@ -680,7 +681,7 @@ FocusScope {
                 sortKey: MainPlaylistController.sortKey
                 sortDescending: MainPlaylistController.sortOrder === PlaylistController.SORT_ORDER_DESC
                 random: MainPlaylistController.random
-                repeating: MainPlaylistController.repeatMode !== PlaylistController.PLAYBACK_REPEAT_NONE
+                repeatState: view.customControlStates.repeat
                 onCloseRequested: view.queueOpen = false
                 onAddRequested: DialogsProvider.simpleOpenDialog(false)
                 onSaveRequested: DialogsProvider.savePlayingToPlaylist()

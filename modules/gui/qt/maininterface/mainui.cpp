@@ -69,6 +69,8 @@
 #include "util/vlcaccess_image_provider.hpp"
 #include "util/seek_preview_image_provider.hpp"
 #include "util/thumbnail_cache.hpp"
+#include "util/queue_thumbnail_provider.hpp"
+#include "util/queue_thumbnail_decoder.hpp"
 #include "util/csdbuttonmodel.hpp"
 #include "util/vlctick.hpp"
 #include "util/list_selection_model.hpp"
@@ -244,6 +246,13 @@ bool MainUI::setup(QQmlEngine* engine)
     auto* thumbnails = new ThumbnailCache(ThumbnailCache::defaultLimit, engine);
     engine->addImageProvider(QLatin1String(ThumbnailCache::providerId), thumbnails->createProvider());
     engine->rootContext()->setContextProperty(QStringLiteral("redesignThumbnails"), thumbnails);
+    QueueThumbnailProvider::Options queuePreviews;
+    const auto cacheDirectory = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (!cacheDirectory.isEmpty())
+        queuePreviews.cacheDirectory = QDir(cacheDirectory).filePath(QStringLiteral("queue-thumbnails/v2"));
+    queuePreviews.decode = makeQueueThumbnailDecoder(VLC_OBJECT(m_intf));
+    engine->addImageProvider(QStringLiteral("queuethumbnail"), new QueueThumbnailProvider(std::move(queuePreviews)));
+    engine->rootContext()->setContextProperty(QStringLiteral("queueThumbnailImages"), true);
 
     m_component  = new QQmlComponent(engine, QStringLiteral("qrc:/qt/qml/VLC/MainInterface/MainInterface.qml"), QQmlComponent::PreferSynchronous, engine);
     if (m_component->isLoading())

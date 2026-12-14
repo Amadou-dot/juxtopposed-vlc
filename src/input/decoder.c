@@ -1622,7 +1622,12 @@ static void ModuleThread_QueueThumbnail( decoder_t *p_dec, picture_t *p_pic )
 
     vlc_fifo_Lock(p_owner->p_fifo);
     if( p_owner->b_first )
+    {
+        /* Picture allocation resets orientation. Thumbnail consumers need
+         * the decoder's display orientation to present the encoded pixels. */
+        p_pic->format.orientation = p_dec->fmt_out.video.orientation;
         decoder_Notify(p_owner, on_thumbnail_ready, p_pic);
+    }
     p_owner->b_first = false;
     vlc_fifo_Unlock(p_owner->p_fifo);
 

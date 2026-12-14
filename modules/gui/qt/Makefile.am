@@ -657,6 +657,8 @@ libqt_plugin_la_SOURCES = \
 	player/series_model.cpp player/series_model.hpp \
 	player/episode_metadata.cpp player/episode_metadata.hpp \
 	util/seek_preview_cache.hpp util/seek_preview_image_provider.hpp \
+	util/queue_thumbnail_provider.cpp util/queue_thumbnail_provider.hpp \
+	util/queue_thumbnail_decoder.cpp util/queue_thumbnail_decoder.hpp \
 	util/subtitle_source_service.hpp util/subtitle_source_service.cpp \
 	util/thumbnail_cache.hpp util/thumbnail_cache.cpp \
 	util/github_release_service.hpp util/github_release_service.cpp \
@@ -1743,6 +1745,7 @@ libqml_module_player_a_QML = \
 	player/qml/redesign/RedesignRecentMenuModel.qml \
 	player/qml/redesign/RedesignPlayerView.qml \
 	player/qml/redesign/RedesignQueue.qml \
+	player/qml/redesign/RedesignQueueThumbnail.qml \
 	player/qml/redesign/RedesignSeekBar.qml \
 	player/qml/redesign/RedesignSeekThumbnail.qml \
 	player/qml/redesign/RedesignPlayerSeekBar.qml \
@@ -3559,6 +3562,30 @@ test_seek_preview_image_provider_LDADD = $(QT_QTEST_COMMON_ldadd)
 test_seek_preview_image_provider_LDFLAGS = $(QT_QTEST_COMMON_ldflags)
 check_PROGRAMS += test_seek_preview_image_provider
 TESTS += test_seek_preview_image_provider
+
+test_queue_thumbnail_provider_SOURCES = \
+	tests/test_queue_thumbnail_provider.cpp \
+	util/queue_thumbnail_provider.cpp util/queue_thumbnail_provider.hpp \
+	util/queue_thumbnail_decoder.cpp util/queue_thumbnail_decoder.hpp
+nodist_test_queue_thumbnail_provider_SOURCES = tests/test_queue_thumbnail_provider.moc
+BUILT_SOURCES += tests/test_queue_thumbnail_provider.moc
+CLEANFILES += tests/test_queue_thumbnail_provider.moc
+test_queue_thumbnail_provider_CPPFLAGS = $(QT_QTEST_COMMON_cppflags) -DTOP_SRCDIR=\"$(abs_top_srcdir)\"
+test_queue_thumbnail_provider_CXXFLAGS = $(QT_QTEST_COMMON_cxxflags)
+test_queue_thumbnail_provider_LDADD = $(QT_QTEST_COMMON_ldadd) $(LIBDL)
+test_queue_thumbnail_provider_LDFLAGS = $(QT_QTEST_COMMON_ldflags)
+check_PROGRAMS += test_queue_thumbnail_provider
+TESTS += test_queue_thumbnail_provider
+EXTRA_DIST += \
+	tests/fixtures/queue-orientation-0.mp4 \
+	tests/fixtures/queue-orientation-90.mp4 \
+	tests/fixtures/queue-orientation-180.mp4 \
+	tests/fixtures/queue-orientation-270.mp4 \
+	tests/fixtures/queue-orientation-hflip.mp4 \
+	tests/fixtures/queue-orientation-vflip.mp4 \
+	tests/fixtures/queue-orientation-90-hflip.mp4 \
+	tests/fixtures/queue-orientation-90-vflip.mp4 \
+	tests/fixtures/queue-orientation.md
 
 test_subtitle_timeline_scanner_SOURCES = \
 	tests/test_subtitle_timeline_scanner.cpp \
