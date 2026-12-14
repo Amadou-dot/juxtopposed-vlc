@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+#include <QElapsedTimer>
 #include <QTest>
 #include "addon_test_application_work.hpp"
 #include <QSignalSpy>
