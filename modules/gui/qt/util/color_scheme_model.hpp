@@ -59,11 +59,20 @@ public:
     QVector<Item> getSchemes() const;
 
     ColorScheme currentScheme() const;
+    ColorScheme systemPreference() const;
+    bool isLight() const;
 
 signals:
     void currentChanged();
+    void effectiveSchemeChanged();
+
+private slots:
+    void readPortalScheme();
 
 private:
+    bool eventFilter(QObject *object, QEvent *event) override;
+    ColorScheme m_portalScheme = System;
+
     class SchemeList
     {
     public:

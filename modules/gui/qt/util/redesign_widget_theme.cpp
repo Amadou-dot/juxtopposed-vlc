@@ -11,7 +11,6 @@
 #include "colorizedsvgicon.hpp"
 #include <QApplication>
 #include <algorithm>
-#include <QStyleHints>
 #include <QWidget>
 #include <QPointer>
 #include <QMessageBox>
@@ -32,9 +31,7 @@ void applyRedesignWidgetTheme(QWidget* widget, MainCtx* ctx)
     const auto messageIcon = box ? box->icon() : QMessageBox::NoIcon;
     const auto applyTheme = [widget, messageIcon, ctx = QPointer<MainCtx>(ctx)] {
         if (!ctx) return;
-        const auto scheme = ctx->getColorScheme()->currentScheme();
-        const bool light = scheme == ColorSchemeModel::Day ||
-            (scheme == ColorSchemeModel::System && qApp->styleHints()->colorScheme() == Qt::ColorScheme::Light);
+        const bool light = ctx->getColorScheme()->isLight();
         const auto service = vlc::addons::AddonThemeService::instance();
         const auto snapshot = service ? service->tokens(light, {}, false, !ctx->backdropBlurRequested())
             : vlc::addons::AddonThemeService::resolve({}, light, ctx->redesignAccent().name());
@@ -238,7 +235,6 @@ void applyRedesignWidgetTheme(QWidget* widget, MainCtx* ctx)
         QObject::connect(vlc::addons::AddonThemeService::notifications(), &vlc::addons::AddonThemeNotifications::changed, widget, applyTheme);
         QObject::connect(ctx, &MainCtx::redesignAccentChanged, widget, applyTheme);
         QObject::connect(ctx, &MainCtx::intfScaleFactorChanged, widget, applyTheme);
-        QObject::connect(ctx->getColorScheme(), &ColorSchemeModel::currentChanged, widget, applyTheme);
-        QObject::connect(qApp->styleHints(), &QStyleHints::colorSchemeChanged, widget, applyTheme);
+        QObject::connect(ctx->getColorScheme(), &ColorSchemeModel::effectiveSchemeChanged, widget, applyTheme);
     }
 }

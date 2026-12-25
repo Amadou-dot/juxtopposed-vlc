@@ -13,6 +13,7 @@ QTPLUGIN += qwindows qmodernwindowsstyle
 }
 
 linux {
+qtHaveModule(dbus): QT += dbus
 QTPLUGIN += qxcb-glx-integration qxcb-egl-integration qxcb qwayland-generic qwayland-egl qgtk3 qxdgdesktopportal xdg-shell
 }
 

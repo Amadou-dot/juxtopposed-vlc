@@ -44,7 +44,6 @@
 #include <QListWidgetItem>
 #include <QFontMetrics>
 #include <QSignalBlocker>
-#include <QStyleHints>
 #include <QApplication>
 #include <QScrollArea>
 #include <QScreen>
@@ -140,8 +139,7 @@ void VLCProfileSelector::setThemeContext(MainCtx* ctx)
     if (ctx)
     {
         connect(ctx, &MainCtx::intfScaleFactorChanged, this, &VLCProfileSelector::updateActionIcons);
-        connect(ctx->getColorScheme(), &ColorSchemeModel::currentChanged, this, &VLCProfileSelector::updateActionIcons);
-        connect(qApp->styleHints(), &QStyleHints::colorSchemeChanged, this, &VLCProfileSelector::updateActionIcons);
+        connect(ctx->getColorScheme(), &ColorSchemeModel::effectiveSchemeChanged, this, &VLCProfileSelector::updateActionIcons);
     }
     updateActionIcons();
 }
@@ -151,9 +149,7 @@ void VLCProfileSelector::updateActionIcons()
     QColor color = palette().color(QPalette::WindowText);
     if (const auto ctx = m_themeContext)
     {
-        const auto scheme = ctx->getColorScheme()->currentScheme();
-        const bool light = scheme == ColorSchemeModel::Day ||
-            (scheme == ColorSchemeModel::System && qApp->styleHints()->colorScheme() == Qt::ColorScheme::Light);
+        const bool light = ctx->getColorScheme()->isLight();
         color = QColor(light ? "#404040" : "#8f8f8f");
     }
     const QString foreground = color.name();

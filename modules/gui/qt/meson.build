@@ -2035,6 +2035,14 @@ if qt6_dep.found()
 
     # TODO support qmlcachegen
 
+    qt_plugin_deps = qt_extra_deps
+    if host_system == 'linux'
+        qt_dbus = dependency('qt6', version: '=' + qt6_dep.version(), modules: ['DBus'], required: false)
+        if qt_dbus.found()
+            qt_plugin_deps += qt_dbus
+        endif
+    endif
+
     # Test builds only: the smoke test drives add-on actions through this owner.
     if get_option('addon-test-driver')
         qt_plugin_sources += files('addons/addon_test_driver.cpp', 'addons/addon_test_driver.hpp')
@@ -2045,7 +2053,7 @@ if qt6_dep.found()
         'name' : 'qt',
         'sources' : [qt6pre_files, qt6pre_qrc, shader_targets, shaders_processed, qt_sources, qt_plugin_sources, subtitle_consumer_key, addon_distribution_paths],
         'extra_files' : [shader_files],
-        'dependencies' : [qt_extra_deps, qt6_dep, corefoundation_dep],
+        'dependencies' : [qt_plugin_deps, qt6_dep, corefoundation_dep],
         'include_directories' : qt_include_dir,
         'c_args' : qt_extra_flags,
         'cpp_args' : [qt_extra_flags, qt_cppargs],

@@ -377,7 +377,14 @@ void SystemPalette::setCtx(MainCtx* ctx)
 {
     if (ctx == m_ctx)
         return;
+    if (m_ctx)
+        disconnect(m_ctx->getColorScheme(), nullptr, this, nullptr);
     m_ctx = ctx;
+    if (m_ctx)
+        connect(m_ctx->getColorScheme(), &ColorSchemeModel::effectiveSchemeChanged, this, [this] {
+            if (m_source == ColorSchemeModel::System)
+                updatePalette();
+        });
     emit ctxChanged();
     updatePalette();
 }
@@ -908,23 +915,28 @@ void SystemPalette::makeSystemPalette()
     auto palette = std::make_unique<ExternalPaletteImpl>(m_ctx, *this);
     if (!palette->init())
     {
-        //can't initialise system palette, fallback to default
-        makeLightPalette();
+        if (m_ctx->getColorScheme()->isLight())
+            makeLightPalette();
+        else
+            makeDarkPalette();
         return;
     }
 
     m_colorMap.clear();
     int ret = palette->update();
-    if (ret != VLC_SUCCESS)
+    const auto preference = m_ctx->getColorScheme()->systemPreference();
+    const bool providerDark = palette->isThemeDark();
+    const bool dark = preference == ColorSchemeModel::System ? providerDark : preference == ColorSchemeModel::Night;
+    if (ret != VLC_SUCCESS || dark != providerDark)
     {
-        if (palette->isThemeDark())
+        if (dark)
             makeDarkPalette();
         else
             makeLightPalette();
     }
     else
     {
-        m_isDark = palette->isThemeDark();
+        m_isDark = providerDark;
     }
 
     m_palettePriv = std::move(palette);

@@ -20,11 +20,98 @@
 
 #include "qt.hpp"
 
+#include <QEvent>
+#include <QGuiApplication>
+#include <QPalette>
+#include <QStyleHints>
+
+#if defined(Q_OS_LINUX) && defined(QT_DBUS_LIB)
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingReply>
+
+namespace {
+const QString portalService = QStringLiteral("org.freedesktop.portal.Desktop");
+const QString portalPath = QStringLiteral("/org/freedesktop/portal/desktop");
+const QString portalSettings = QStringLiteral("org.freedesktop.portal.Settings");
+const QString appearance = QStringLiteral("org.freedesktop.appearance");
+const QString colorScheme = QStringLiteral("color-scheme");
+}
+#endif
+
 ColorSchemeModel::ColorSchemeModel(QObject* parent)
     : QAbstractListModel(parent)
     , m_list {{qtr("System"), ColorScheme::System}, {qtr("Day"), ColorScheme::Day}, {qtr("Night"), ColorScheme::Night}}
     , m_currentIndex {0}
 {
+    connect(this, &ColorSchemeModel::currentChanged, this, &ColorSchemeModel::effectiveSchemeChanged);
+    connect(qGuiApp->styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
+        if (currentScheme() == System)
+            emit effectiveSchemeChanged();
+    });
+    qGuiApp->installEventFilter(this);
+#if defined(Q_OS_LINUX) && defined(QT_DBUS_LIB)
+    // Portable builds may lack the desktop's Qt platform theme plugin.
+    QDBusConnection::sessionBus().connect(portalService, portalPath, portalSettings,
+        QStringLiteral("SettingChanged"), {appearance, colorScheme}, QString(),
+        this, SLOT(readPortalScheme()));
+    readPortalScheme();
+#endif
+}
+
+bool ColorSchemeModel::eventFilter(QObject *object, QEvent *event)
+{
+    if (event->type() == QEvent::ApplicationPaletteChange && object == qGuiApp && currentScheme() == System)
+        emit effectiveSchemeChanged();
+    return QAbstractListModel::eventFilter(object, event);
+}
+
+void ColorSchemeModel::readPortalScheme()
+{
+#if defined(Q_OS_LINUX) && defined(QT_DBUS_LIB)
+    auto message = QDBusMessage::createMethodCall(portalService, portalPath, portalSettings,
+                                                 QStringLiteral("Read"));
+    message << appearance << colorScheme;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher] {
+        const QDBusPendingReply<QDBusVariant> reply = *watcher;
+        watcher->deleteLater();
+        if (reply.isError())
+            return;
+        // Settings.Read can wrap the value in a second variant.
+        QVariant value = reply.value().variant();
+        if (value.metaType() == QMetaType::fromType<QDBusVariant>())
+            value = value.value<QDBusVariant>().variant();
+        const auto preference = value.toUInt();
+        const auto scheme = preference == 1 ? Night : preference == 2 ? Day : System;
+        if (m_portalScheme == scheme)
+            return;
+        m_portalScheme = scheme;
+        if (currentScheme() == System)
+            emit effectiveSchemeChanged();
+    });
+#endif
+}
+
+ColorSchemeModel::ColorScheme ColorSchemeModel::systemPreference() const
+{
+    if (m_portalScheme != System)
+        return m_portalScheme;
+    switch (qGuiApp->styleHints()->colorScheme())
+    {
+    case Qt::ColorScheme::Dark: return Night;
+    case Qt::ColorScheme::Light: return Day;
+    default: return System;
+    }
+}
+
+bool ColorSchemeModel::isLight() const
+{
+    const auto scheme = currentScheme() == System ? systemPreference() : currentScheme();
+    if (scheme != System)
+        return scheme == Day;
+    const auto palette = qGuiApp->palette();
+    return palette.color(QPalette::Base).lightness() >= palette.color(QPalette::Text).lightness();
 }
 
 int ColorSchemeModel::rowCount(const QModelIndex &) const
