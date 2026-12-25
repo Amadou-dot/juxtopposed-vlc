@@ -1244,9 +1244,26 @@ void DialogsProvider::PLAppendDialog( OpenDialog::OpenTab tab )
     m_openDialog->showTab( tab, OpenDialog::OPEN_AND_ENQUEUE );
 }
 
-/**
- * Simple open
- ***/
+static void prepareOpenPicker(QFileDialog& dialog, qt_intf_t *p_intf)
+{
+    if (auto *buttons = dialog.findChild<QDialogButtonBox*>())
+        if (auto *open = buttons->button(QDialogButtonBox::Open))
+            open->setProperty("redesignPrimary", true);
+
+    // Setting the transient parent also applies the current widget theme.
+    QVLCDialog::setWindowTransientParent(&dialog, nullptr, p_intf);
+    for (auto *combo : dialog.findChildren<QComboBox*>())
+    {
+        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        combo->setMinimumContentsLength(16);
+    }
+    const auto dp = [ctx = p_intf->p_mi](int value) { return qRound(value * ctx->getIntfScaleFactor()); };
+    if (auto *sidebar = dialog.findChild<QListView*>(QStringLiteral("sidebar")))
+        sidebar->setMinimumWidth(dp(160));
+    const auto available = dialog.screen()->availableGeometry().size();
+    dialog.resize(std::min(dp(800), available.width() - 40), std::min(dp(560), available.height() - 40));
+}
+
 QStringList DialogsProvider::showSimpleOpen( const QString& help,
                                              int filters,
                                              const QUrl& path )
@@ -1278,6 +1295,7 @@ QStringList DialogsProvider::showSimpleOpen( const QString& help,
     fileTypes.chop(2); //remove trailing ";;"
 
     QFileDialog dialog(nullptr, help.isEmpty() ? qfut(I_OP_SEL_FILES) : help);
+    dialog.setOption(QFileDialog::DontUseNativeDialog);
     dialog.setFileMode(QFileDialog::ExistingFiles);
     const QUrl initial = path.isEmpty() ? p_intf->p_mi->getDialogFilePath() : path;
     if (initial.isLocalFile() && QFileInfo(initial.toLocalFile()).isFile()) {
@@ -1287,20 +1305,7 @@ QStringList DialogsProvider::showSimpleOpen( const QString& help,
         dialog.setDirectoryUrl(initial);
     }
     dialog.setNameFilter(fileTypes);
-    if (auto *buttons = dialog.findChild<QDialogButtonBox*>())
-        if (auto *open = buttons->button(QDialogButtonBox::Open))
-            open->setProperty("redesignPrimary", true);
-    applyRedesignWidgetTheme(&dialog, p_intf->p_mi);
-    for (auto *combo : dialog.findChildren<QComboBox*>()) {
-        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        combo->setMinimumContentsLength(16);
-    }
-    const auto dp = [this](int value) { return qRound(value * p_intf->p_mi->getIntfScaleFactor()); };
-    if (auto *sidebar = dialog.findChild<QListView*>(QStringLiteral("sidebar")))
-        sidebar->setMinimumWidth(dp(160));
-    QVLCDialog::setWindowTransientParent(&dialog, nullptr, p_intf);
-    const auto available = dialog.screen()->availableGeometry().size();
-    dialog.resize(std::min(dp(800), available.width() - 40), std::min(dp(560), available.height() - 40));
+    prepareOpenPicker(dialog, p_intf);
     const QList<QUrl> urls = dialog.exec() == QDialog::Accepted ? dialog.selectedUrls() : QList<QUrl>();
 
     if( !urls.isEmpty() )
@@ -1379,7 +1384,7 @@ QStringList DialogsProvider::mediaNameFilters(bool audio) const
                   : QStringLiteral(EXTENSIONS_VIDEO)).split(QLatin1Char(';'));
 }
 
-QUrl DialogsProvider::selectLibraryFolder(const QUrl& initial)
+static QUrl selectFolder(qt_intf_t *p_intf, const QString& title, const QUrl& initial = {})
 {
     const QPointer<MainCtx> context = p_intf->p_mi;
     if (!context) return {};
@@ -1388,28 +1393,26 @@ QUrl DialogsProvider::selectLibraryFolder(const QUrl& initial)
     const auto restoreShortcuts = qScopeGuard([context, shortcuts] {
         if (context) context->setUseGlobalShortcuts(shortcuts);
     });
-    QFileDialog dialog(nullptr, qtr("Add folder to media library"));
+    QFileDialog dialog(nullptr, title);
+    dialog.setOption(QFileDialog::DontUseNativeDialog);
     dialog.setFileMode(QFileDialog::Directory);
     dialog.setOption(QFileDialog::ShowDirsOnly);
     dialog.setSupportedSchemes({QStringLiteral("file")});
-    dialog.setDirectoryUrl(initial.isEmpty() ? context->getDialogFilePath() : initial);
-    if (auto *buttons = dialog.findChild<QDialogButtonBox*>())
-        if (auto *open = buttons->button(QDialogButtonBox::Open))
-            open->setProperty("redesignPrimary", true);
-    applyRedesignWidgetTheme(&dialog, context);
-    for (auto *combo : dialog.findChildren<QComboBox*>()) {
-        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        combo->setMinimumContentsLength(16);
-    }
-    QVLCDialog::setWindowTransientParent(&dialog, nullptr, p_intf);
-    const auto available = dialog.screen()->availableGeometry().size();
-    dialog.resize(std::min(qRound(800 * context->getIntfScaleFactor()), available.width() - 40),
-                  std::min(qRound(560 * context->getIntfScaleFactor()), available.height() - 40));
+    auto directory = initial.isEmpty() ? context->getDialogFilePath() : initial;
+    if (directory.isLocalFile() && QFileInfo(directory.toLocalFile()).isFile())
+        directory = directory.adjusted(QUrl::RemoveFilename);
+    dialog.setDirectoryUrl(directory);
+    prepareOpenPicker(dialog, p_intf);
     if (dialog.exec() != QDialog::Accepted || !context || dialog.selectedUrls().isEmpty()) return {};
     const auto folder = dialog.selectedUrls().first();
     if (!folder.isLocalFile()) return {};
     context->setDialogFilePath(folder);
     return folder;
+}
+
+QUrl DialogsProvider::selectLibraryFolder(const QUrl& initial)
+{
+    return selectFolder(p_intf, qtr("Add folder to media library"), initial);
 }
 
 QUrl DialogsProvider::recoverLibraryFolder(const QUrl& folder)
@@ -1458,23 +1461,14 @@ QUrl DialogsProvider::selectMediaArtwork()
         if (context) context->setUseGlobalShortcuts(shortcuts);
     });
     QFileDialog dialog(nullptr, qtr("Select artwork"));
+    dialog.setOption(QFileDialog::DontUseNativeDialog);
     dialog.setFileMode(QFileDialog::ExistingFile);
     dialog.setNameFilter(qtr("Images (*.png *.jpg *.jpeg *.webp *.bmp *.gif);;All files (*)"));
     auto directory = context->getDialogFilePath();
     if (directory.isLocalFile() && QFileInfo(directory.toLocalFile()).isFile())
         directory = directory.adjusted(QUrl::RemoveFilename);
     dialog.setDirectoryUrl(directory);
-    if (auto *buttons = dialog.findChild<QDialogButtonBox*>())
-        if (auto *open = buttons->button(QDialogButtonBox::Open)) open->setProperty("redesignPrimary", true);
-    applyRedesignWidgetTheme(&dialog, context);
-    for (auto *combo : dialog.findChildren<QComboBox*>()) {
-        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        combo->setMinimumContentsLength(16);
-    }
-    QVLCDialog::setWindowTransientParent(&dialog, nullptr, p_intf);
-    const auto available = dialog.screen()->availableGeometry().size();
-    dialog.resize(std::min(qRound(800 * context->getIntfScaleFactor()), available.width() - 40),
-                  std::min(qRound(560 * context->getIntfScaleFactor()), available.height() - 40));
+    prepareOpenPicker(dialog, p_intf);
     if (dialog.exec() != QDialog::Accepted || dialog.selectedUrls().isEmpty()) return {};
     const auto image = dialog.selectedUrls().first();
     if (!image.isLocalFile()) return {};
@@ -1484,14 +1478,8 @@ QUrl DialogsProvider::selectMediaArtwork()
 
 QString DialogsProvider::getDirectoryDialog( qt_intf_t *p_intf )
 {
-    const QStringList schemes = QStringList(QStringLiteral("file"));
-    QUrl dirurl = QFileDialog::getExistingDirectoryUrl( NULL,
-            qfut( I_OP_DIR_WINTITLE ), p_intf->p_mi->getDialogFilePath(),
-            QFileDialog::ShowDirsOnly, schemes );
-
+    const QUrl dirurl = selectFolder(p_intf, qfut(I_OP_DIR_WINTITLE));
     if( dirurl.isEmpty() ) return QString();
-
-    p_intf->p_mi->setDialogFilePath(dirurl);
 
     QString dir = dirurl.toLocalFile();
     const char *scheme = "directory";

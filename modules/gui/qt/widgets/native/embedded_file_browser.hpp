@@ -5,6 +5,8 @@
 
 class QLineEdit;
 
+void styleFileDialogNavigation(QFileDialog& dialog, qreal scale);
+
 // A widget-based file chooser whose host owns the action buttons.
 class EmbeddedFileBrowser : public QFileDialog
 {

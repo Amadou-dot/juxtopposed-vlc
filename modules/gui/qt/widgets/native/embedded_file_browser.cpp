@@ -14,6 +14,7 @@
 #include <QLayout>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPainter>
 #include <QPointer>
 #include <QScreen>
 #include <QSet>
@@ -22,6 +23,7 @@
 #include <QStyle>
 #include <QTextBrowser>
 #include <QTextDocument>
+#include <QToolButton>
 #include <QtMath>
 
 namespace {
@@ -122,6 +124,68 @@ private:
 
     QPointer<QWidget> m_owner;
 };
+}
+
+void styleFileDialogNavigation(QFileDialog& dialog, qreal scale)
+{
+    const int size = qRound(24 * scale);
+    const int target = qRound(34 * scale);
+    for (auto *button : dialog.findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly))
+    {
+        button->setIconSize(QSize(size, size));
+        button->setFixedSize(target, target);
+
+        // The platform's stock icons can keep a light background or black
+        // arrows when the picker uses a dark application palette.
+        const auto name = button->objectName();
+        QPixmap glyph(QSize(size, size) * dialog.devicePixelRatioF());
+        glyph.setDevicePixelRatio(dialog.devicePixelRatioF());
+        glyph.fill(Qt::transparent);
+        QPainter painter(&glyph);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.translate(size / 2., size / 2.);
+        painter.scale(scale, scale);
+        painter.setPen(QPen(dialog.palette().windowText().color(), 2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        if (name == QLatin1String("listModeButton"))
+        {
+            for (int x : {-8, 2})
+                for (int y : {-8, 2})
+                    painter.drawRoundedRect(QRectF(x, y, 6, 6), 1, 1);
+        }
+        else if (name == QLatin1String("detailModeButton"))
+        {
+            for (int y : {-6, 0, 6})
+            {
+                painter.drawPoint(-7, y);
+                painter.drawLine(-2, y, 8, y);
+            }
+        }
+        else if (name == QLatin1String("newFolderButton"))
+        {
+            painter.drawPolygon(QPolygonF{{-9, -7}, {-3, -7}, {0, -4}, {9, -4}, {9, 8}, {-9, 8}});
+            painter.drawLine(0, -1, 0, 5);
+            painter.drawLine(-3, 2, 3, 2);
+        }
+        else if (name == QLatin1String("toParentButton") || name == QLatin1String("backButton")
+                 || name == QLatin1String("forwardButton"))
+        {
+            if (name != QLatin1String("toParentButton"))
+            {
+                const bool left = (name == QLatin1String("backButton")) != dialog.isRightToLeft();
+                painter.rotate(left ? -90 : 90);
+            }
+            painter.drawLine(0, -7, 0, 7);
+            painter.drawPolyline(QPolygonF{{-6, -1}, {0, -7}, {6, -1}});
+        }
+        else
+            continue;
+        QIcon icon(glyph);
+        painter.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+        painter.fillRect(-12, -12, 24, 24, QColor(0, 0, 0, 100));
+        painter.end();
+        icon.addPixmap(glyph, QIcon::Disabled);
+        button->setIcon(icon);
+    }
 }
 
 EmbeddedFileBrowser::EmbeddedFileBrowser(QWidget* parent)

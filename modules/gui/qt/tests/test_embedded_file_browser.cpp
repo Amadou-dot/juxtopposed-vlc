@@ -10,6 +10,7 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 class TestEmbeddedFileBrowser : public QObject
@@ -54,6 +55,51 @@ class TestEmbeddedFileBrowser : public QObject
     }
 
 private slots:
+    void navigationScalesWithFileAndFolderPickers()
+    {
+        for (const auto mode : {QFileDialog::ExistingFiles, QFileDialog::Directory})
+        {
+            QFileDialog picker;
+            picker.setOption(QFileDialog::DontUseNativeDialog);
+            picker.setFileMode(mode);
+            auto *up = picker.findChild<QToolButton*>(QStringLiteral("toParentButton"));
+            QVERIFY(up);
+            for (const auto scale : {1., 1.5, 1.})
+            {
+                styleFileDialogNavigation(picker, scale);
+                QVERIFY(up->iconSize().width() >= qRound(22 * scale));
+                QVERIFY(up->width() >= up->iconSize().width() + qRound(8 * scale));
+                QVERIFY(up->icon().actualSize(up->iconSize()).width() >= qRound(22 * scale));
+                QCOMPARE(picker.fileMode(), mode);
+            }
+        }
+    }
+
+    void toolbarIconsFollowPickerForeground()
+    {
+        QFileDialog picker;
+        picker.setOption(QFileDialog::DontUseNativeDialog);
+        auto palette = picker.palette();
+        palette.setColor(QPalette::Window, Qt::black);
+        const QColor foreground("#ded1bf");
+        palette.setColor(QPalette::WindowText, foreground);
+        picker.setPalette(palette);
+        styleFileDialogNavigation(picker, 1);
+        for (const auto *name : {"backButton", "forwardButton", "toParentButton",
+                                 "newFolderButton", "listModeButton", "detailModeButton"})
+        {
+            auto *button = picker.findChild<QToolButton*>(QLatin1String(name));
+            QVERIFY2(button, name);
+            const QImage icon = button->icon().pixmap(button->iconSize()).toImage();
+            int coloredPixels = 0;
+            for (int y = 0; y < icon.height(); ++y)
+                for (int x = 0; x < icon.width(); ++x)
+                    if (icon.pixelColor(x, y) == foreground)
+                        ++coloredPixels;
+            QVERIFY2(coloredPixels > 8, name);
+        }
+    }
+
     void initTestCase()
     {
         QVERIFY(directory.isValid());

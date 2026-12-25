@@ -6,6 +6,7 @@
 #include "redesign_widget_theme.hpp"
 #include "addons/addon_theme_service.hpp"
 #include "maininterface/mainctx.hpp"
+#include "widgets/native/embedded_file_browser.hpp"
 #include "color_scheme_model.hpp"
 #include "colorizedsvgicon.hpp"
 #include <QApplication>
@@ -183,6 +184,7 @@ void applyRedesignWidgetTheme(QWidget* widget, MainCtx* ctx)
             "QPushButton { background: %4; border: 1px solid transparent; border-radius: 4px; padding: 6px 16px; min-height: 18px; }"
             "QToolButton { background: transparent; border: 1px solid transparent; border-radius: 4px; padding: 4px; }"
             "QToolButton:hover { background: %8; }"
+            "QFileDialog QToolButton:checked { background: %8; border-color: %7; }"
             "QToolButton:focus { border-color: %7; }"
             "QToolButton::menu-button { background: %4; border: none; }"
             "QToolButton::menu-button:hover { background: %8; }"
@@ -222,6 +224,8 @@ void applyRedesignWidgetTheme(QWidget* widget, MainCtx* ctx)
             .arg(qRound(snapshot.value(QStringLiteral("shape")).toMap().value(QStringLiteral("controlRadius")).toDouble() * ctx->getIntfScaleFactor())).arg(focus, onAccent));
         // Reapply explicit palette roles after the stylesheet repolishes the window.
         widget->setPalette(colors);
+        if (auto *picker = qobject_cast<QFileDialog*>(widget))
+            styleFileDialogNavigation(*picker, ctx->getIntfScaleFactor());
         // Wizard headers and rulers paint with their palette rather than QSS.
         if (widget->objectName() == QStringLiteral("redesignStream"))
             for (auto *child : widget->findChildren<QWidget *>())
