@@ -158,15 +158,27 @@ vlc_player_osd_Volume(vlc_player_t *player, bool mute_action)
     size_t count;
     vout_thread_t **vouts = vlc_player_osd_HoldAll(player, &count);
 
-    bool mute = vlc_player_aout_IsMuted(player);
-    int volume = lroundf(vlc_player_aout_GetVolume(player) * 100.f);
-    if (mute_action && mute)
-        vouts_osd_Icon(vouts, count, OSD_MUTE_ICON);
-    else
+    const bool muted = mute_action && vlc_player_aout_IsMuted(player);
+    const long volume = lroundf(vlc_player_aout_GetVolume(player) * 100.f);
+    for (size_t i = 0; i < count; ++i)
     {
-        if (vlc_player_vout_IsFullscreen(player))
-            vouts_osd_Slider(vouts, count, volume, OSD_VERT_SLIDER);
-        vouts_osd_Message(vouts, count, _("Volume: %ld%%"), volume);
+        vout_thread_t *vout = vouts[i];
+        if (!var_InheritBool(vout, "osd") || (!muted && volume < 0))
+            continue;
+
+        /* An embedded interface can place feedback clear of its controls.
+         * Only the output it owns registers this variable (-1 means mute). */
+        if (var_SetInteger(vout, "intf-volume-osd", muted ? -1 : volume) == VLC_SUCCESS)
+            continue;
+
+        if (muted)
+            vout_OSDIcon(vout, VOUT_SPU_CHANNEL_OSD, OSD_MUTE_ICON);
+        else
+        {
+            if (vlc_player_vout_IsFullscreen(player))
+                vout_OSDSlider(vout, VOUT_SPU_CHANNEL_OSD_VSLIDER, volume, OSD_VERT_SLIDER);
+            vout_OSDMessage(vout, VOUT_SPU_CHANNEL_OSD, _("Volume: %ld%%"), volume);
+        }
     }
 
     vlc_player_osd_ReleaseAll(player, vouts, count);

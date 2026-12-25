@@ -20,6 +20,8 @@
 #include <QSGRectangleNode>
 #include <QThreadPool>
 #include <utility>
+#include <vlc_actions.h>
+#include <vlc_cxx_helpers.hpp>
 #include <vlc_window.h>
 #include <vlc_window_backdrop.h>
 
@@ -69,10 +71,39 @@ bool VideoSurfaceProvider::hasVideoEmbed() const
     return m_videoEmbed;
 }
 
+static int onVolumeFeedback(vlc_object_t *vout, const char *, vlc_value_t, vlc_value_t value, void *data)
+{
+    auto *provider = static_cast<VideoSurfaceProvider*>(data);
+    // The shortcut is scoped to the dispatching thread.
+    auto key = vlc_actions_get_current_keycode(vout);
+    QString shortcut;
+    if (key != KEY_UNSET)
+    {
+        const auto base = key & ~KEY_MODIFIER;
+        if (base >= 'a' && base <= 'z')
+            key = (key & KEY_MODIFIER) | (base - 'a' + 'A');
+        auto name = vlc::wrap_cptr(vlc_keycode2str(key, true));
+        if (name)
+            shortcut = QString::fromUtf8(name.get());
+    }
+    const int duration = var_InheritInteger(vout, "osd-duration");
+    QMetaObject::invokeMethod(provider, [provider, percent = int(value.i_int), shortcut, duration] {
+        if (provider->isEnabled())
+            emit provider->volumeFeedback(percent, shortcut, duration);
+    }, Qt::QueuedConnection);
+    return VLC_SUCCESS;
+}
+
 void VideoSurfaceProvider::enable(vlc_window_t* voutWindow)
 {
     assert(voutWindow);
     m_voutWindow = voutWindow;
+    auto *vout = vlc_object_parent(VLC_OBJECT(voutWindow));
+    if (vout && var_Create(vout, "intf-volume-osd", VLC_VAR_INTEGER) == VLC_SUCCESS)
+    {
+        m_volumeOutput = vout;
+        var_AddCallback(vout, "intf-volume-osd", onVolumeFeedback, this);
+    }
     {
         QMutexLocker lock(&m_nativeBackdropLock);
         // Wayland and Cocoa put video below the UI on a separate native surface.
@@ -95,6 +126,12 @@ void VideoSurfaceProvider::enable(vlc_window_t* voutWindow)
 
 void VideoSurfaceProvider::disable()
 {
+    if (m_volumeOutput)
+    {
+        var_DelCallback(m_volumeOutput, "intf-volume-osd", onVolumeFeedback, this);
+        var_Destroy(m_volumeOutput, "intf-volume-osd");
+        m_volumeOutput = nullptr;
+    }
     {
         QMutexLocker lock(&m_nativeBackdropLock);
         if (m_nativeBackdropWindow)

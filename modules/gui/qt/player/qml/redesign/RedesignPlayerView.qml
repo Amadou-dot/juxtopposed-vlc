@@ -94,6 +94,16 @@ FocusScope {
     property real position: 0
     property real volume: 1
     property real maxVolume: 1.25
+    property bool osdEnabled: true
+    function showVolumeFeedback(percent, shortcut, duration) {
+        if (!hasVideo || !osdEnabled || duration <= 0) return
+        volumeFeedback.percent = percent
+        volumeFeedback.shortcut = shortcut
+        volumeTimer.interval = duration
+        volumeTimer.restart()
+    }
+    onHasVideoChanged: if (!hasVideo) volumeTimer.stop()
+    onOsdEnabledChanged: if (!osdEnabled) volumeTimer.stop()
     property real buffering: 1
     property string mediaTitle: qsTr("Hakone Media Player")
     property string locationTitle: qsTr("Home")
@@ -429,6 +439,47 @@ FocusScope {
             color: "white"
             style: Text.Outline; styleColor: "black"
             font.pixelSize: theme.dp(16)
+        }
+        Rectangle {
+            id: volumeFeedback
+            objectName: "volumeFeedback"
+            property int percent: 0
+            property string shortcut: ""
+            readonly property real gap: theme.dp(root.libraryExpanded ? 8 : 14)
+            readonly property bool besidePanel: rightPanel.visible && !root.libraryExpanded
+            visible: volumeTimer.running
+            anchors.top: parent.top
+            anchors.topMargin: besidePanel ? rightPanel.y - viewport.y
+                : gap + (root.fullscreen && header.visible && !root.libraryExpanded ? header.height : 0)
+            anchors.right: parent.right
+            anchors.rightMargin: gap + (besidePanel ? viewport.x + viewport.width - rightPanel.x : 0)
+            width: Math.max(0, Math.min(volumeText.implicitWidth + 2 * gap,
+                                       parent.width - anchors.rightMargin - gap))
+            height: volumeText.implicitHeight + theme.dp(16)
+            color: theme.floatingPanel
+            radius: theme.dp(theme.controlRadius)
+            Text {
+                id: volumeText
+                objectName: "volumeFeedbackText"
+                anchors.centerIn: parent
+                width: Math.max(0, parent.width - 2 * parent.gap)
+                text: (parent.percent < 0 ? qsTr("Muted") : qsTr("Volume: %1%").arg(parent.percent))
+                    + (parent.shortcut ? "\n" + qsTr("Shortcut: %1").arg(parent.shortcut) : "")
+                textFormat: Text.PlainText
+                color: theme.foreground
+                font.pixelSize: theme.dp(16)
+                elide: Text.ElideRight
+            }
+            Rectangle {
+                visible: root.fullscreen && volumeFeedback.percent >= 0
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.leftMargin: parent.gap
+                width: volumeText.width * Math.min(1, Math.max(0, parent.percent) / (100 * Math.max(1, root.maxVolume)))
+                height: theme.dp(2)
+                color: theme.accent
+            }
+            Timer { id: volumeTimer }
         }
         RedesignStatistics {
             objectName: "playbackStatisticsOverlay"

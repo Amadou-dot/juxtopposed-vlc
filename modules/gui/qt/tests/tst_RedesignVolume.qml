@@ -22,6 +22,10 @@ TestCase {
     SignalSpy { id: mute; target: player; signalName: "muteRequested" }
     function slider() { return findChild(player, "volumeSlider") }
     function init() {
+        testCase.width = 1280; testCase.height = 720
+        player.lightTheme = false; player.scaleFactor = 1
+        player.queueOpen = false; player.hasVideo = true
+        player.osdEnabled = true
         slider().focus = false
         testCase.forceActiveFocus()
         player.presentationOnly = false
@@ -30,6 +34,56 @@ TestCase {
         player.maxVolume = 1.25
         wheelEvents = []; moved.clear(); mute.clear()
         mouseMove(testCase, 600, 300)
+    }
+    function test_volumeFeedbackFollowsOpenPanel_data() {
+        return [{tag: "dark", width: 1280, scale: 1, light: false},
+                {tag: "compact light", width: 800, scale: 1.25, light: true}]
+    }
+    function test_volumeFeedbackFollowsOpenPanel(data) {
+        testCase.width = data.width
+        player.lightTheme = data.light
+        player.scaleFactor = data.scale
+        const feedback = findChild(player, "volumeFeedback")
+        const panel = findChild(player, "redesignRightPanel")
+        verify(!!feedback)
+        player.showVolumeFeedback(135, "Ctrl+Up", 2000)
+        verify(feedback.visible)
+        const label = findChild(feedback, "volumeFeedbackText")
+        compare(label.color, player.theme.foreground)
+        verify(label.text.includes("135%"))
+        verify(label.text.includes("Ctrl+Up"))
+        const right = () => feedback.mapToItem(player, feedback.width, 0).x
+        const normal = right()
+        player.queueOpen = true
+        verify(right() < panel.x)
+        compare(feedback.mapToItem(player, 0, 0).y, panel.y)
+        verify(feedback.mapToItem(player, 0, 0).x >= 0)
+        player.queueOpen = false
+        compare(right(), normal)
+        player.showVolumeFeedback(-1, "", 50)
+        verify(!label.text.includes("%"))
+        tryCompare(feedback, "visible", false)
+    }
+    function test_volumeFeedbackEndsWithVideo() {
+        const feedback = findChild(player, "volumeFeedback")
+        verify(!!feedback)
+        player.showVolumeFeedback(60, "", 2000)
+        verify(feedback.visible)
+        player.hasVideo = false
+        verify(!feedback.visible)
+        player.hasVideo = true
+        verify(!feedback.visible)
+    }
+    function test_disablingOsdClearsCurrentVolumeFeedback() {
+        const feedback = findChild(player, "volumeFeedback")
+        player.showVolumeFeedback(60, "", 2000)
+        verify(feedback.visible)
+        player.osdEnabled = false
+        verify(!feedback.visible)
+        player.showVolumeFeedback(80, "", 2000)
+        verify(!feedback.visible)
+        player.osdEnabled = true
+        verify(!feedback.visible)
     }
     function test_coneForwardsVerticalAndHorizontalWheelInput() {
         mouseWheel(slider(), 40, 14, 0, 120)

@@ -459,6 +459,7 @@ QVariantMap MainCtx::redesignPlayerPreferences() const
         {QStringLiteral("fullscreenControls"), bool(config_GetInt("qt-fs-controller"))},
         {QStringLiteral("fullscreenSensitivity"), QVariant::fromValue<qlonglong>(var_InheritInteger(p_intf, "qt-fs-sensitivity"))},
         {QStringLiteral("seekPreview"), bool(config_GetInt("qt-seek-preview"))},
+        {QStringLiteral("osdEnabled"), var_InheritBool(p_intf, "osd")},
         {QStringLiteral("subtitleTimeline"), bool(config_GetInt("qt-subtitle-timeline"))},
         {QStringLiteral("audioWaveform"), bool(config_GetInt("qt-audio-waveform"))},
         {QStringLiteral("singleClickActivate"), bool(config_GetInt("qt-single-click-activate"))},

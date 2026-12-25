@@ -64,6 +64,7 @@ public:
     bool supportsThreadedSurfaceUpdates() const { return m_threadedSurfaceUpdates; };
 
 signals:
+    void volumeFeedback(int percent, const QString& shortcut, int duration);
     void subtitleAreaChanged();
     void ctxChanged(MainCtx*);
     bool videoEnabledChanged(bool);
@@ -93,6 +94,7 @@ protected:
     bool m_threadedSurfaceUpdates = false;
 
 private:
+    vlc_object_t *m_volumeOutput = nullptr;
     void publishNativeBackdrops(); // m_nativeBackdropLock must be held
     QMutex m_nativeBackdropLock;
     vlc_window_t *m_nativeBackdropWindow = nullptr;

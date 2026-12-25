@@ -409,6 +409,12 @@ FocusScope {
         value: view.subtitleArea
         when: !!MainCtx.videoSurfaceProvider
     }
+    Connections {
+        target: MainCtx.videoSurfaceProvider
+        function onVolumeFeedback(percent, shortcut, duration) {
+            view.showVolumeFeedback(percent, shortcut, duration)
+        }
+    }
     Binding { target: Player; property: "audioWaveformEnabled"; value: !!MainCtx.redesignPlayerPreferences.audioWaveform }
     Binding { target: Player; property: "subtitleTimelineEnabled"; value: MainCtx.redesignPlayerPreferences.subtitleTimeline }
 
@@ -486,6 +492,7 @@ FocusScope {
         showWindowButtons: MainCtx.clientSideDecoration && !fullscreen
         position: started ? Player.position : 0
         volume: Player.volume
+        osdEnabled: MainCtx.redesignPlayerPreferences.osdEnabled
         maxVolume: MainCtx.maxVolume / 100
         buffering: Player.buffering
         statistics: Player.playbackStatistics
