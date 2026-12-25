@@ -631,7 +631,7 @@ void MainCtx::onInputChanged( bool hasInput )
         }
         m_suppressStartupRaise = false;
     }
-    if( hasInput == false )
+    if (!hasInput || THEMIM->isAutomaticAdvance())
         return;
     int autoRaise = var_InheritInteger( p_intf, "qt-auto-raise" );
     if ( autoRaise == MainCtx::RAISE_NEVER )
@@ -648,7 +648,8 @@ void MainCtx::onInputChanged( bool hasInput )
 
 void MainCtx::onVOutChanged( bool video )
 {
-    if (m_suppressStartupRaise)
+    // Video output can start well after inputChanged for the same item.
+    if (m_suppressStartupRaise || THEMIM->isAutomaticAdvance())
         return;
     int autoRaise = var_InheritInteger( p_intf, "qt-auto-raise" );
     if ( video && ( autoRaise & MainCtx::RAISE_VIDEO ) )

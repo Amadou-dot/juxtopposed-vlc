@@ -196,6 +196,7 @@ public:
     unsigned m_smpteTimerRequestCount = 0;
 
     SharedInputItem    m_currentItem;
+    SharedInputItem    m_autoAdvanceTarget;
     SharedInputItem m_autoMetadataItem;
     quint64 m_metadataGeneration = 0;
     SharedInputItem m_seekDragItem;

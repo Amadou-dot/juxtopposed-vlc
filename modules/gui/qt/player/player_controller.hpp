@@ -353,6 +353,7 @@ public slots:
     PlayingState getPlayingState() const;
     bool isStarted() const;
     bool hasInput() const;
+    bool isAutomaticAdvance() const;
     QString getName() const;
     float getBuffering() const;
     float getRate() const;

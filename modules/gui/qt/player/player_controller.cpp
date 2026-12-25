@@ -420,6 +420,18 @@ extern "C" {
 
 //player callbacks
 
+static void on_player_stopping_current_media(vlc_player_t *player, input_item_t *,
+                                            vlc_player_media_stopping_reason reason, void *data)
+{
+    auto *that = static_cast<PlayerControllerPrivate*>(data);
+    // Snapshot the scheduled successor under the player lock. A manual selection
+    // can replace it before the old input has finished shutting down.
+    SharedInputItem next;
+    if (reason != VLC_PLAYER_MEDIA_STOPPING_USER)
+        next.reset(vlc_player_GetNextMedia(player));
+    that->callAsync([that, next] { that->m_autoAdvanceTarget = next; });
+}
+
 static  void on_player_current_media_changed(vlc_player_t *, input_item_t *new_media, void *data)
 {
     PlayerControllerPrivate* that = static_cast<PlayerControllerPrivate*>(data);
@@ -529,6 +541,7 @@ static void on_player_state_changed(vlc_player_t *, enum vlc_player_state state,
             break;
         case VLC_PLAYER_STATE_STOPPED:
         {
+            that->m_autoAdvanceTarget.reset();
             that->m_seekDragItem.reset();
             msg_Dbg( that->p_intf, "on_player_state_changed VLC_PLAYER_STATE_STOPPED");
 
@@ -1282,6 +1295,7 @@ static void on_preparse_ended_callback(vlc_preparser_req *req,
 static const struct vlc_player_cbs player_cbs = [] {
     struct vlc_player_cbs cbs {};
     cbs.on_current_media_changed = on_player_current_media_changed;
+    cbs.on_stopping_current_media = on_player_stopping_current_media;
     cbs.on_state_changed = on_player_state_changed;
     cbs.on_length_changed = on_player_length_changed;
     cbs.on_error_changed = on_player_error_changed;
@@ -2177,6 +2191,12 @@ bool PlayerController::isStarted() const
 bool PlayerController::hasInput() const
 {
     return getInput();
+}
+
+bool PlayerController::isAutomaticAdvance() const
+{
+    Q_D(const PlayerController);
+    return d->m_autoAdvanceTarget && d->m_autoAdvanceTarget == d->m_currentItem;
 }
 
 void PlayerController::reverse()
